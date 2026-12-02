@@ -15,6 +15,7 @@ from app.mobility import router as mobility_router
 from app.profile import router as profile_router
 from app.programs import router as programs_router
 from app.progress import router as progress_router
+from app.energy import router as energy_router
 
 # ------------------------------------------------------------
 # Application et sécurité de base
@@ -40,6 +41,7 @@ app.include_router(mobility_router)
 app.include_router(profile_router)
 app.include_router(programs_router)
 app.include_router(progress_router)
+app.include_router(energy_router)
 
 
 @app.middleware("http")
@@ -730,3 +732,9 @@ def mobility_library(
             "sports": MOBILITY_SPORTS,
         },
     )
+
+@app.get("/calendrier")
+def calendrier(request: Request):
+    if not current_user_id(request):
+        return to_login()
+    return templates.TemplateResponse(request=request, name="calendrier.html", context={})

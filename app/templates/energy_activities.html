@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mes entraînements</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <h1>Mes entraînements</h1>
+
+  <section>
+    <h2>Dépense du jour</h2>
+    <p>Hors sport : <strong>{{ base_daily }} kcal</strong></p>
+    <p>Entraînements : <strong>{{ today_kcal }} kcal</strong></p>
+    <p>Total : <strong>{{ total_today }} kcal</strong></p>
+  </section>
+
+  <h2>Ajouter un entraînement</h2>
+  <form method="post" action="/energy/activities/add">
+    <label>Date
+      <input type="date" name="day" value="{{ today }}" required>
+    </label>
+    <label>Sport
+      <select name="sport">
+        {% for key, label in sports.items() %}
+        <option value="{{ key }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Intensité
+      <select name="intensity">
+        {% for key, label in intensities.items() %}
+        <option value="{{ key }}" {% if key == 'modere' %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Durée (min)
+      <input type="number" step="1" name="duration_min" required>
+    </label>
+    <label>Distance (km, facultatif)
+      <input type="number" step="0.1" name="distance_km" value="0">
+    </label>
+    <label>Dénivelé + (m, facultatif)
+      <input type="number" step="1" name="elevation_m" value="0">
+    </label>
+    <button type="submit">Ajouter</button>
+  </form>
+
+  <h2>Historique</h2>
+  {% if activities %}
+  <table>
+    <tr>
+      <th>Date</th><th>Sport</th><th>Durée</th><th>Distance</th><th>D+</th><th>Calories</th><th></th>
+    </tr>
+    {% for a in activities %}
+    <tr>
+      <td>{{ a.day }}</td>
+      <td>{{ sports.get(a.sport, a.sport) }} ({{ intensities.get(a.intensity, a.intensity) }})</td>
+      <td>{{ a.duration_min|round|int }} min</td>
+      <td>{{ a.distance_km or '' }}</td>
+      <td>{{ a.elevation_m|int if a.elevation_m else '' }}</td>
+      <td>{{ a.calories }} kcal</td>
+      <td>
+        <form method="post" action="/energy/activities/{{ a.id }}/delete">
+          <button type="submit">Supprimer</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>Aucun entraînement pour le moment.</p>
+  {% endif %}
+
+  <p><a href="/energy/profile">Mon profil énergie</a> · <a href="/home">Accueil</a></p>
+</body>
+</html>

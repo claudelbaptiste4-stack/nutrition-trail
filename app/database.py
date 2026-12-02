@@ -12,5 +12,6 @@ service_key: str = os.environ.get("SUPABASE_SERVICE_KEY")
 supabase_auth: Client = create_client(url, anon_key)
 
 # Client pour toutes les données de l'appli (clé service_role, uniquement côté serveur)
-# Si SUPABASE_SERVICE_KEY est absente, on retombe sur la clé anon pour ne rien casser.
-supabase: Client = create_client(url, service_key or anon_key)
+if not service_key:
+    raise RuntimeError("La variable d'environnement SUPABASE_SERVICE_KEY est manquante.")
+supabase: Client = create_client(url, service_key)

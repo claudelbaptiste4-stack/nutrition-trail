@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendrier de l'avent</title>
+<style>
+    
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Georgia, serif;
+    background: #1b2a41;
+    color: #fff;
+    text-align: center;
+    padding: 20px;
+  }
+  h1 { margin: 10px 0 24px; }
+  .grille {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 12px;
+    max-width: 800px;
+    margin: 0 auto;
+  }
+  .case {
+    aspect-ratio: 1;
+    border: none;
+    border-radius: 12px;
+    background: #c0392b;
+    color: #fff;
+    font-size: 2rem;
+    font-weight: bold;
+    cursor: pointer;
+    position: relative;
+  }
+  .case:hover:not(.verrouillee) { background: #e74c3c; }
+  .case.verrouillee {
+    background: #3b4a63;
+    color: #8a96a8;
+    cursor: not-allowed;
+  }
+  .case.verrouillee::after {
+    content: "🔒";
+    position: absolute;
+    bottom: 6px;
+    right: 8px;
+    font-size: 1rem;
+  }
+  .case.ouverte { background: #2e7d32; }
+  #fond {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.85);
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    padding: 20px;
+    z-index: 10;
+  }
+  #fond.visible { display: flex; }
+  #fond img {
+    max-width: 100%;
+    max-height: 70vh;
+    border-radius: 12px;
+  }
+  #fond p { margin: 14px 0 6px; font-size: 1.2rem; }
+  #fond button {
+    margin-top: 10px;
+    padding: 10px 24px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<h1>🎄 Calendrier de l'avent 🎄</h1>
+<div class="grille" id="grille"></div>
+
+<div id="fond">
+  <img id="photo" alt="">
+  <p id="legende"></p>
+  <audio id="musique" controls></audio>
+  <button id="fermer">Fermer</button>
+</div>
+
+<script>
+  // 1. Les 24 jours : change ici les fichiers et les légendes.
+  const jours = [];
+  for (let i = 1; i <= 24; i++) {
+    jours.push({
+        photo: "/static/photos/" + i + ".jpg",
+        musique: "/static/musiques/" + i + ".mp3",
+      legende: "Jour " + i
+    });
+  }
+
+  // 2. Quel jour sommes-nous ? (?jour=5 dans l'adresse pour tester)
+  function jourActuel() {
+    const test = new URLSearchParams(location.search).get("jour");
+    if (test) return parseInt(test, 10);
+    const maintenant = new Date();
+    if (maintenant.getMonth() < 11) return 0;   // avant décembre
+    if (maintenant.getMonth() > 11) return 99;  // après décembre
+    return maintenant.getDate();
+  }
+  const aujourdhui = jourActuel();
+
+  // 3. Cases déjà ouvertes, retenues sur l'appareil
+  const dejaOuvertes = JSON.parse(localStorage.getItem("avent") || "[]");
+
+  const grille = document.getElementById("grille");
+  const fond = document.getElementById("fond");
+  const photo = document.getElementById("photo");
+  const legende = document.getElementById("legende");
+  const musique = document.getElementById("musique");
+
+  // 4. Création des cases
+  jours.forEach((jour, index) => {
+    const numero = index + 1;
+    const bouton = document.createElement("button");
+    bouton.className = "case";
+    bouton.textContent = numero;
+
+    if (numero > aujourdhui) {
+      bouton.classList.add("verrouillee");
+      bouton.title = "Pas encore !";
+    }
+    if (dejaOuvertes.includes(numero)) bouton.classList.add("ouverte");
+
+    bouton.addEventListener("click", () => {
+      if (numero > aujourdhui) return;  // impossible d'ouvrir une case future
+      photo.src = jour.photo;
+      legende.textContent = jour.legende;
+      musique.src = jour.musique;
+      musique.play();  // le clic autorise le son
+      fond.classList.add("visible");
+      bouton.classList.add("ouverte");
+      if (!dejaOuvertes.includes(numero)) {
+        dejaOuvertes.push(numero);
+        localStorage.setItem("avent", JSON.stringify(dejaOuvertes));
+      }
+    });
+
+    grille.appendChild(bouton);
+  });
+
+  // 5. Fermeture : on coupe la musique
+  function fermer() {
+    musique.pause();
+    fond.classList.remove("visible");
+  }
+  document.getElementById("fermer").addEventListener("click", fermer);
+  fond.addEventListener("click", (e) => { if (e.target === fond) fermer(); });
+</script>
+
+</body>
+</html>

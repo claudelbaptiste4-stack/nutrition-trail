@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon profil énergie</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <h1>Mon profil énergie</h1>
+
+  <form method="post" action="/energy/profile">
+    <label>Poids (kg)
+      <input type="number" step="0.1" name="weight_kg" required
+             value="{{ profile.weight_kg if profile else '' }}">
+    </label>
+    <label>Taille (cm)
+      <input type="number" name="height_cm" required
+             value="{{ profile.height_cm if profile else '' }}">
+    </label>
+    <label>Âge
+      <input type="number" name="age" required
+             value="{{ profile.age if profile else '' }}">
+    </label>
+    <label>Sexe
+      <select name="sex">
+        <option value="homme" {% if profile and profile.sex == 'homme' %}selected{% endif %}>Homme</option>
+        <option value="femme" {% if profile and profile.sex == 'femme' %}selected{% endif %}>Femme</option>
+      </select>
+    </label>
+    <label>Activité hors sport
+      <select name="activity_level">
+        <option value="sedentaire" {% if profile and profile.activity_level == 'sedentaire' %}selected{% endif %}>Sédentaire</option>
+        <option value="actif" {% if profile and profile.activity_level == 'actif' %}selected{% endif %}>Actif</option>
+        <option value="tres_actif" {% if profile and profile.activity_level == 'tres_actif' %}selected{% endif %}>Très actif</option>
+      </select>
+    </label>
+    <label>Objectif
+      <select name="goal">
+        <option value="maintien" {% if not profile or profile.goal == 'maintien' %}selected{% endif %}>Maintien</option>
+        <option value="perte" {% if profile and profile.goal == 'perte' %}selected{% endif %}>Perte</option>
+        <option value="prise" {% if profile and profile.goal == 'prise' %}selected{% endif %}>Prise</option>
+      </select>
+    </label>
+    <button type="submit">Enregistrer</button>
+  </form>
+
+  {% if bmr %}
+  <section>
+    <p>Métabolisme de base : <strong>{{ bmr }} kcal/jour</strong></p>
+    <p>Dépense quotidienne hors sport : <strong>{{ base_daily }} kcal/jour</strong></p>
+  </section>
+  {% endif %}
+
+  <p><a href="/home">← Accueil</a></p>
+</body>
+</html>
