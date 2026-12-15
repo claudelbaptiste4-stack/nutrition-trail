@@ -14,9 +14,9 @@ from app.database import supabase
 from app.mobility import (
     EXERCISE_SECONDS,
     REST_SECONDS,
+    custom_program_seconds,
     duration_label,
     load_catalogue,
-    program_seconds,
 )
 
 router = APIRouter()
@@ -28,6 +28,10 @@ PAGE_SIZE = 15             # résultats de recherche par page
 TEMP_POSITION = 100000     # position provisoire pour échanger deux exercices
 
 TYPES = {"actif": "Actif", "passif": "Passif"}
+
+# Durées proposées pour un exercice dans un programme (en secondes)
+DURATION_CHOICES = [(30, "30 s"), (45, "45 s"), (60, "1 min"), (90, "1 min 30"), (120, "2 min"), (180, "3 min")]
+ALLOWED_SECONDS = {value for value, _ in DURATION_CHOICES}
 
 
 def current_user_id(request: Request):
@@ -58,7 +62,7 @@ def get_program(user_id, program_id):
 
 
 def program_items(program_id):
-    """Exercices du programme, dans l'ordre, avec les données du catalogue."""
+    """Exercices du programme, dans l'ordre, avec les données du catalogue et leur durée."""
     rows = (
         supabase.table("mobility_program_items")
         .select("*")
@@ -72,8 +76,22 @@ def program_items(program_id):
     for row in rows:
         exercise = by_id.get(row["exercise_id"])
         if exercise:
-            items.append({"item_id": row["id"], "position": row["position"], "exercise": exercise})
+            seconds = row.get("duration_seconds") or EXERCISE_SECONDS
+            items.append({
+                "item_id": row["id"],
+                "position": row["position"],
+                "exercise": exercise,
+                "seconds": seconds,
+                "label": duration_label(seconds),
+            })
     return items
+
+
+def items_duration(items):
+    """Durée totale affichée d'un programme (exercices + pauses)."""
+    if not items:
+        return "—"
+    return duration_label(custom_program_seconds([i["seconds"] for i in items]))
 
 
 def editor_url(program_id, form=None, extra=None):
@@ -107,21 +125,21 @@ def programs_list(request: Request):
         .execute()
         .data
     )
-    counts = {}
+    durations = {}
     if programs:
         rows = (
             supabase.table("mobility_program_items")
-            .select("program_id")
+            .select("program_id, duration_seconds")
             .in_("program_id", [p["id"] for p in programs])
             .execute()
             .data
         )
         for row in rows:
-            counts[row["program_id"]] = counts.get(row["program_id"], 0) + 1
+            durations.setdefault(row["program_id"], []).append(row.get("duration_seconds") or EXERCISE_SECONDS)
     for p in programs:
-        n = counts.get(p["id"], 0)
-        p["count"] = n
-        p["duration"] = duration_label(program_seconds(n)) if n else "—"
+        times = durations.get(p["id"], [])
+        p["count"] = len(times)
+        p["duration"] = duration_label(custom_program_seconds(times)) if times else "—"
 
     return templates.TemplateResponse(
         request=request,
@@ -190,7 +208,8 @@ def program_editor(
         context={
             "program": program,
             "items": items,
-            "duration": duration_label(program_seconds(len(items))) if items else "—",
+            "duration": items_duration(items),
+            "duration_choices": DURATION_CHOICES,
             "in_program": in_program,
             "results": response.data,
             "total": total,
@@ -283,6 +302,32 @@ async def program_move(request: Request, program_id: str, item_id: str):
     return RedirectResponse(url=editor_url(program_id, form), status_code=303)
 
 
+@router.post("/mobility/programs/{program_id}/duration/{item_id}")
+async def program_item_duration(request: Request, program_id: str, item_id: str):
+    user_id = current_user_id(request)
+    if not user_id:
+        return RedirectResponse(url="/login", status_code=303)
+    if get_program(user_id, program_id) is None or not valid_uuid(item_id):
+        return RedirectResponse(url="/mobility/programs", status_code=303)
+
+    form = await request.form()
+    try:
+        seconds = int(form.get("seconds") or 0)
+    except ValueError:
+        seconds = 0
+    if seconds in ALLOWED_SECONDS:
+        # 1 min = durée par défaut : on stocke « vide » pour suivre le réglage général
+        value = None if seconds == EXERCISE_SECONDS else seconds
+        (
+            supabase.table("mobility_program_items")
+            .update({"duration_seconds": value})
+            .eq("id", item_id)
+            .eq("program_id", program_id)
+            .execute()
+        )
+    return RedirectResponse(url=editor_url(program_id, form), status_code=303)
+
+
 @router.post("/mobility/programs/{program_id}/delete")
 def program_delete(request: Request, program_id: str):
     user_id = current_user_id(request)
@@ -316,6 +361,7 @@ def program_play(request: Request, program_id: str):
             "zone": i["exercise"]["zone"],
             "instruction": i["exercise"].get("instruction") or "",
             "per_side": bool(i["exercise"].get("per_side")),
+            "seconds": i["seconds"],
         }
         for i in items
     ]
@@ -329,7 +375,7 @@ def program_play(request: Request, program_id: str):
             "shuffle": 0,
             "exercise_seconds": EXERCISE_SECONDS,
             "rest_seconds": REST_SECONDS,
-            "duration_text": duration_label(program_seconds(len(plan))),
+            "duration_text": items_duration(items),
             "back_url": f"/mobility/programs/{program_id}",
             "program_id": program_id,
         },

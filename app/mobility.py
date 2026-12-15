@@ -322,10 +322,16 @@ def exercise_count(minutes):
 def program_seconds(count):
     """Durée totale d'un programme : exercices + pauses entre eux (la pause avant le premier n'est pas comptée)."""
     return count * EXERCISE_SECONDS + max(0, count - 1) * REST_SECONDS
+def custom_program_seconds(durations):
+    """Durée d'un programme personnalisé : durée de chaque exercice + pauses entre eux."""
+    return sum(durations) + max(0, len(durations) - 1) * REST_SECONDS
 
 
 def duration_label(seconds):
-    minutes, rest = divmod(int(seconds), 60)
+    seconds = int(seconds)
+    minutes, rest = divmod(seconds, 60)
+    if minutes == 0:
+        return f"{rest} s"
     return f"{minutes} min" if rest == 0 else f"{minutes} min {rest:02d}"
 
 
@@ -550,9 +556,17 @@ async def complete_custom_session(user_id, program_id, form):
     if not owned:
         return RedirectResponse(url="/mobility/programs", status_code=303)
 
-    rows = supabase.table("mobility_program_items").select("exercise_id").eq("program_id", program_id).execute().data
-    allowed = {r["exercise_id"] for r in rows}
-    ids = list(dict.fromkeys(i for i in str(form.get("exercise_ids") or "").split(",") if i in allowed))[:30]
+    rows = (
+        supabase.table("mobility_program_items")
+        .select("exercise_id, duration_seconds")
+        .eq("program_id", program_id)
+        .execute()
+        .data
+    )
+    seconds_by_exercise = {r["exercise_id"]: (r.get("duration_seconds") or EXERCISE_SECONDS) for r in rows}
+    ids = list(dict.fromkeys(
+        i for i in str(form.get("exercise_ids") or "").split(",") if i in seconds_by_exercise
+    ))[:30]
     if ids:
         session = (
             supabase.table("mobility_sessions")
@@ -561,7 +575,7 @@ async def complete_custom_session(user_id, program_id, form):
                 "source": "programme",
                 "program_id": program_id,
                 "moment": "perso",
-                "planned_seconds": program_seconds(len(ids)),
+                "planned_seconds": custom_program_seconds([seconds_by_exercise[i] for i in ids]),
                 "finished_at": datetime.now(timezone.utc).isoformat(),
             })
             .execute()
@@ -569,7 +583,7 @@ async def complete_custom_session(user_id, program_id, form):
         )
         items = [
             {"session_id": session["id"], "position": n, "exercise_id": ex_id,
-             "planned_seconds": EXERCISE_SECONDS, "completed": True}
+             "planned_seconds": seconds_by_exercise[ex_id], "completed": True}
             for n, ex_id in enumerate(ids, 1)
         ]
         supabase.table("mobility_session_items").insert(items).execute()

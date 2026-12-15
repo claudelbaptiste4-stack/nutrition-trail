@@ -14,7 +14,7 @@
         <p class="eyebrow">{{ program.eyebrow }}</p>
         <h1>{{ program.title }}</h1>
         <p class="muted">{{ plan|length }} exercice{{ 's' if plan|length > 1 else '' }} · {{ duration_text }}</p>
-        <p class="muted">Chaque exercice dure 1 minute. Quand il se fait des deux côtés, le minuteur passe automatiquement du côté gauche au côté droit. Entre deux exercices, {{ rest_seconds }} secondes de pause te laissent voir le suivant.</p>
+        <p class="muted">Chaque exercice dure 1 minute par défaut, sauf ceux dont tu as réglé la durée. Quand il se fait des deux côtés, le minuteur passe automatiquement du côté gauche au côté droit. Entre deux exercices, {{ rest_seconds }} secondes de pause te laissent voir le suivant.</p>
         <button type="button" id="btn-start">Commencer</button>
         <p><a href="{{ back_url }}">← Retour</a></p>
     </section>
@@ -96,13 +96,15 @@
 
     // Une « phase » = un décompte : une pause avant un exercice, ou un exercice (ou un côté d'un exercice)
     var phases = [];
-    plan.forEach(function (ex, i) {
+     plan.forEach(function (ex, i) {
+        var secs = ex.seconds || EXERCISE_SECONDS;
         phases.push({ kind: "rest", ex: i, label: i === 0 ? "Prépare-toi" : "Repos", seconds: REST_SECONDS });
         if (ex.per_side) {
-            phases.push({ kind: "work", ex: i, label: "Côté gauche", seconds: EXERCISE_SECONDS / 2 });
-            phases.push({ kind: "work", ex: i, label: "Côté droit", seconds: EXERCISE_SECONDS / 2 });
+            var left = Math.ceil(secs / 2);
+            phases.push({ kind: "work", ex: i, label: "Côté gauche", seconds: left });
+            phases.push({ kind: "work", ex: i, label: "Côté droit", seconds: secs - left });
         } else {
-            phases.push({ kind: "work", ex: i, label: "", seconds: EXERCISE_SECONDS });
+            phases.push({ kind: "work", ex: i, label: "", seconds: secs });
         }
     });
     var totalSeconds = phases.reduce(function (s, p) { return s + p.seconds; }, 0);

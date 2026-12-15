@@ -33,8 +33,19 @@
         <h3>{{ item.exercise.name }}</h3>
         <p>
             <span class="chip">{{ item.exercise.zone }}</span>
-            <span class="chip chip-neutral">1 min{% if item.exercise.per_side %} (30 s par côté){% endif %}</span>
+            <span class="chip chip-neutral">{{ item.label }}{% if item.exercise.per_side %} · deux côtés{% endif %}</span>
         </p>
+                <form method="post" action="/mobility/programs/{{ program.id }}/duration/{{ item.item_id }}">
+            <label class="muted">Durée
+                <select name="seconds" onchange="this.form.submit()">
+                    {% for value, label in duration_choices %}
+                    <option value="{{ value }}" {% if value == item.seconds %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <input type="hidden" name="zone" value="{{ filters.zone }}"><input type="hidden" name="kind" value="{{ filters.kind }}"><input type="hidden" name="q" value="{{ filters.q }}"><input type="hidden" name="page" value="{{ page }}">
+            <noscript><button type="submit" class="btn-small">OK</button></noscript>
+        </form>
         <div class="row-actions">
             {% if not loop.first %}
             <form method="post" action="/mobility/programs/{{ program.id }}/move/{{ item.item_id }}">
